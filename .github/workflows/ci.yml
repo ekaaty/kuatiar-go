@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - devel
+  pull_request:
+    branches:
+      - main
+      - devel
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Format, Lint & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: "go.mod"
+          cache: true
+
+      - name: Verify formatting and static analysis
+        run: |
+          gofmt -s -d .
+          test -z "$(gofmt -s -l .)"
+          go vet ./...
+
+      - name: Run semantic headless test suite
+        run: go run ./cmd/testrunner --plain
+
+      - name: Run showcase smoke test
+        run: go run ./examples/showcase --plain
+
+      - name: Audit REUSE & SPDX compliance
+        uses: fsfe/reuse-action@v6

@@ -1,0 +1,25 @@
+version = 1
+
+# Documentation, Privacy, Security & Agent Governance Files (no inline SPDX headers)
+[[annotations]]
+path = [
+    "README.md",
+    "PRIVACY.md",
+    "SECURITY.md",
+    "AGENTS.md",
+    ".agents/**",
+    ".github/**",
+    ".gitignore",
+    "TODO/**",
+    "docs/**",
+    "man/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Christian Tosta"
+SPDX-License-Identifier = "CC-BY-4.0"
+
+# Go control/build files
+[[annotations]]
+path = ["go.mod", "go.sum"]
+SPDX-FileCopyrightText = "2026 Christian Tosta"
+SPDX-License-Identifier = "Apache-2.0"

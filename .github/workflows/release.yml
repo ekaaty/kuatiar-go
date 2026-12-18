@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Validate & Publish Go Module Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: "go.mod"
+          cache: true
+
+      - name: Verify formatting and static analysis
+        run: |
+          gofmt -s -d .
+          test -z "$(gofmt -s -l .)"
+          go vet ./...
+
+      - name: Run semantic headless test suite
+        run: go run ./cmd/testrunner --plain
+
+      - name: Audit REUSE & SPDX compliance
+        uses: fsfe/reuse-action@v6
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.tar.gz
+            dist/SHA256SUMS.txt

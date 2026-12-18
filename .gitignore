@@ -1,0 +1,60 @@
+# ==============================================================================
+# Go (Compiled Binaries, Test Coverage & Workspace Files)
+# ==============================================================================
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+coverage.txt
+coverage.html
+go.work
+go.work.sum
+vendor/
+
+# ==============================================================================
+# Build, Distribution & Packaging Artifacts
+# ==============================================================================
+build/
+_build/
+dist/
+out/
+*.tar.gz
+*.tar.xz
+*.tar.zst
+*.zip
+*.rpm
+*.src.rpm
+*.srpm
+*.deb
+*.changes
+*.buildinfo
+rpmbuild/
+.copr/build/
+
+# ==============================================================================
+# Generated Documentation & Security Audit Reports
+# ==============================================================================
+docs/sast-report.json
+docs/sca-report.json
+docs/api/
+docs/html/
+docs/latex/
+docs/_build/
+site/
+
+# ==============================================================================
+# Editors, IDEs & OS Temporary Files
+# ==============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.cache/
+temp/
+TODO/
