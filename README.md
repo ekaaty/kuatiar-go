@@ -40,7 +40,7 @@ go test -race -v ./...
 go run ./cmd/testrunner
 
 # Check formatting and static analysis
-test -z "\$(gofmt -s -l .)"
+test -z "$(gofmt -s -l .)"
 go vet ./...
 
 # Audit REUSE & SPDX license compliance

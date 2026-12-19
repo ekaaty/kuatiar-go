@@ -94,7 +94,6 @@ func runShowcase(mode kuatiar.OutputMode) {
 
 	if err := ui.JSONDump(showcaseMeta{
 		Library:    "kuatiar-go",
-		Version:    "0.9.87",
 		Theme:      theme.Name,
 		OutputMode: string(ui.Mode()),
 	}); err != nil {

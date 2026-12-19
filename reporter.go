@@ -19,47 +19,6 @@ import (
 	"golang.org/x/term"
 )
 
-type lineKey struct {
-	lineType string
-	style    string
-}
-
-var lineGlyphs = map[lineKey]string{
-	{"under", "strong"}:  LineCharUnderStrong,
-	{"under", "thin"}:    LineCharUnderThin,
-	{"dashed", "strong"}: LineCharDashedStrong,
-	{"dashed", "thin"}:   LineCharDashedThin,
-	{"dotted", "strong"}: LineCharDottedStrong,
-	{"dotted", "thin"}:   LineCharDottedThin,
-	{"solid", "strong"}:  LineCharSolidStrong,
-	{"solid", "thin"}:    LineCharSolidThin,
-}
-
-type statusSpec struct {
-	symbol  string
-	token   string
-	isError bool
-}
-
-var statusMap = map[string]statusSpec{
-	"completed": {StatusSuccess, "success", false},
-	"done":      {StatusSuccess, "success", false},
-	"success":   {StatusSuccess, "success", false},
-	"succ":      {StatusSuccess, "success", false},
-	"warning":   {StatusWarning, "warning", false},
-	"warn":      {StatusWarning, "warning", false},
-	"error":     {StatusError, "error", true},
-	"critical":  {StatusCritical, "critical", true},
-	"crit":      {StatusCritical, "critical", true},
-	"debug":     {StatusDebug, "debug", false},
-	"dbg":       {StatusDebug, "debug", false},
-	"notice":    {StatusGeneric, "cyan", false},
-	"noti":      {StatusGeneric, "cyan", false},
-	"hint":      {StatusHint, "info", false},
-	"info":      {StatusGeneric, "info", false},
-	"none":      {MiscNone, "info", false},
-}
-
 // ConsoleReporter is the semantic CLI rendering engine with dynamic indentation.
 type ConsoleReporter struct {
 	Theme          *Theme
@@ -162,28 +121,7 @@ func (r *ConsoleReporter) Line(level int, colorToken, lineType, style string) {
 		return
 	}
 
-	resolvedType := strings.ToLower(strings.TrimSpace(lineType))
-	if resolvedType == "" {
-		switch level {
-		case 0:
-			resolvedType = "under"
-		case 1:
-			resolvedType = "solid"
-		case 2:
-			resolvedType = "dashed"
-		default:
-			resolvedType = "dotted"
-		}
-	}
-
-	resolvedStyle := strings.ToLower(strings.TrimSpace(style))
-	if resolvedStyle == "" {
-		if level == 0 || level == 1 {
-			resolvedStyle = "strong"
-		} else {
-			resolvedStyle = "thin"
-		}
-	}
+	resolvedType, glyph := resolveLineGlyph(level, lineType, style)
 
 	if r.mode == OutputJSON {
 		r.emitJSON(ProtocolEnvelope{
@@ -198,11 +136,6 @@ func (r *ConsoleReporter) Line(level int, colorToken, lineType, style string) {
 	resolvedColor := colorToken
 	if resolvedColor == "" {
 		resolvedColor = r.Theme.Get(fmt.Sprintf("title_%d", level), "default")
-	}
-
-	glyph, ok := lineGlyphs[lineKey{resolvedType, resolvedStyle}]
-	if !ok {
-		glyph = LineCharSolidThin
 	}
 
 	renderedLine := " " + strings.Repeat(glyph, r.TerminalWidth(level))
@@ -294,7 +227,7 @@ func (r *ConsoleReporter) Status(levelType, msg string, indentLevel int) {
 	normalized := strings.ToLower(strings.TrimSpace(levelType))
 	spec, ok := statusMap[normalized]
 	if !ok {
-		spec = statusSpec{StatusGeneric, "gray", false}
+		spec = defaultStatusSpec
 	}
 
 	if r.mode == OutputJSON {

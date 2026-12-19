@@ -1,6 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Christian Tosta
+# SPDX-License-Identifier: Apache-2.0
+
 name: CI
 
 on:
+  workflow_call:
   push:
     branches:
       - main
@@ -38,7 +42,11 @@ jobs:
         run: go run ./cmd/testrunner --plain
 
       - name: Run showcase smoke test
-        run: go run ./examples/showcase --plain
+        run: |
+          echo; echo "Plain Text showcase example:"
+          go run ./examples/showcase --plain
+          echo; echo "JSON showcase example:"
+          go run ./examples/showcase --json
 
       - name: Audit REUSE & SPDX compliance
         uses: fsfe/reuse-action@v6

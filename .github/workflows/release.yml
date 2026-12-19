@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Christian Tosta
+# SPDX-License-Identifier: Apache-2.0
+
 name: Release
 
 on:
@@ -9,31 +12,26 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    name: Validate & Publish Go Module Release
+  verify:
+    name: Run CI Verification
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Package & Publish Go Module Release
+    needs: verify
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: "go.mod"
-          cache: true
-
-      - name: Verify formatting and static analysis
+      - name: Package source archive & checksums
         run: |
-          gofmt -s -d .
-          test -z "$(gofmt -s -l .)"
-          go vet ./...
-
-      - name: Run semantic headless test suite
-        run: go run ./cmd/testrunner --plain
-
-      - name: Audit REUSE & SPDX compliance
-        uses: fsfe/reuse-action@v6
+          mkdir -p dist
+          VERSION="${GITHUB_REF_NAME#v}"
+          ARCHIVE="kuatiar-go-${VERSION}-src.tar.gz"
+          git archive --format=tar.gz --prefix="kuatiar-go-${VERSION}/" -o "dist/${ARCHIVE}" HEAD
+          (cd dist && sha256sum "${ARCHIVE}" > SHA256SUMS.txt)
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
