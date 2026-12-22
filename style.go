@@ -1,6 +1,6 @@
 /**
  * @file style.go
- * @brief Terminal color expression parser and WCAG luminance contrast helpers.
+ * @brief Terminal color expression parser, WCAG luminance contrast, and ANSI-aware width helpers.
  *
  * SPDX-FileCopyrightText: 2026 Christian Tosta
  * SPDX-License-Identifier: Apache-2.0
@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 )
@@ -63,6 +64,8 @@ func ParseStyleExpr(expr string) lipgloss.Style {
 			style = style.Italic(true)
 		case "underline":
 			style = style.Underline(true)
+		case "strikethrough", "strike":
+			style = style.Strikethrough(true)
 		case "default", "none":
 			// Inherit terminal default foreground.
 		default:
@@ -72,6 +75,165 @@ func ParseStyleExpr(expr string) lipgloss.Style {
 		}
 	}
 	return style
+}
+
+// VisibleWidth computes the visible terminal cell width of text, ignoring CSI
+// (\x1b[...m) and OSC (\x1b]...\x07 / \x1b]...\x1b\\) escape sequences.
+func VisibleWidth(text string) int {
+	width := 0
+	rest := text
+
+	for len(rest) > 0 {
+		if rest[0] == 0x1b {
+			rest = skipEscapeSequence(rest[1:])
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(rest)
+		if r == utf8.RuneError && size == 1 {
+			width++
+			rest = rest[1:]
+			continue
+		}
+		width += runeDisplayWidth(r)
+		rest = rest[size:]
+	}
+	return width
+}
+
+// WrapVisible wraps text to maxWidth visible terminal columns without splitting
+// ANSI/OSC sequences and preserving active SGR styles across line breaks.
+func WrapVisible(text string, maxWidth int) []string {
+	limit := maxWidth
+	if limit < 1 {
+		limit = 1
+	}
+
+	rawLines := strings.Split(text, "\n")
+	out := make([]string, 0, len(rawLines))
+	for _, rawLine := range rawLines {
+		if rawLine == "" {
+			out = append(out, "")
+			continue
+		}
+		out = wrapSingleLine(rawLine, limit, out)
+	}
+	if len(out) == 0 {
+		out = append(out, "")
+	}
+	return out
+}
+
+func wrapSingleLine(line string, limit int, out []string) []string {
+	var current strings.Builder
+	curWidth := 0
+	var activeSGR []string
+	rest := line
+
+	for len(rest) > 0 {
+		if rest[0] == 0x1b {
+			nextRest := skipEscapeSequence(rest[1:])
+			consumed := len(rest) - len(nextRest)
+			seq := rest[:consumed]
+			activeSGR = trackSGRState(seq, activeSGR)
+			current.WriteString(seq)
+			rest = nextRest
+			continue
+		}
+
+		r, size := utf8.DecodeRuneInString(rest)
+		if r == utf8.RuneError && size == 1 {
+			r = utf8.RuneError
+		}
+		rw := runeDisplayWidth(r)
+
+		if curWidth > 0 && curWidth+rw > limit {
+			if len(activeSGR) > 0 {
+				current.WriteString("\x1b[0m")
+			}
+			out = append(out, current.String())
+			current.Reset()
+			for _, s := range activeSGR {
+				current.WriteString(s)
+			}
+			curWidth = 0
+		}
+
+		current.WriteRune(r)
+		curWidth += rw
+		rest = rest[size:]
+	}
+
+	return append(out, current.String())
+}
+
+func trackSGRState(seq string, activeSGR []string) []string {
+	if !strings.HasPrefix(seq, "\x1b[") || !strings.HasSuffix(seq, "m") {
+		return activeSGR
+	}
+	if seq == "\x1b[0m" || seq == "\x1b[m" {
+		return activeSGR[:0]
+	}
+	return append(activeSGR, seq)
+}
+
+func skipEscapeSequence(afterEsc string) string {
+	if len(afterEsc) == 0 {
+		return ""
+	}
+	if afterEsc[0] == '[' {
+		csi := afterEsc[1:]
+		for i := 0; i < len(csi); i++ {
+			b := csi[i]
+			if b >= 0x40 && b <= 0x7e {
+				return csi[i+1:]
+			}
+		}
+		return ""
+	}
+	if afterEsc[0] == ']' {
+		osc := afterEsc[1:]
+		for i := 0; i < len(osc); i++ {
+			if osc[i] == 0x07 {
+				return osc[i+1:]
+			}
+			if osc[i] == 0x1b && i+1 < len(osc) && osc[i+1] == '\\' {
+				return osc[i+2:]
+			}
+		}
+		return ""
+	}
+	_, size := utf8.DecodeRuneInString(afterEsc)
+	return afterEsc[size:]
+}
+
+func runeDisplayWidth(r rune) int {
+	if r < 0x20 || r == 0x7f || (r >= 0x200b && r <= 0x200d) || (r >= 0xfe00 && r <= 0xfe0f) {
+		return 0
+	}
+	if isWideRune(r) {
+		return 2
+	}
+	return 1
+}
+
+func isWideRune(cp rune) bool {
+	return (cp >= 0x1100 && cp <= 0x115f) ||
+		(cp >= 0x2329 && cp <= 0x232a) ||
+		(cp >= 0x2e80 && cp <= 0x303e) ||
+		(cp >= 0x3040 && cp <= 0x33ff) ||
+		(cp >= 0x3400 && cp <= 0x4dbf) ||
+		(cp >= 0x4e00 && cp <= 0x9fff) ||
+		(cp >= 0xa000 && cp <= 0xa4cf) ||
+		(cp >= 0xac00 && cp <= 0xd7a3) ||
+		(cp >= 0xf900 && cp <= 0xfaff) ||
+		(cp >= 0xfe10 && cp <= 0xfe19) ||
+		(cp >= 0xfe30 && cp <= 0xfe6f) ||
+		(cp >= 0xff00 && cp <= 0xff60) ||
+		(cp >= 0xffe0 && cp <= 0xffe6) ||
+		(cp >= 0x1f300 && cp <= 0x1f64f) ||
+		(cp >= 0x1f900 && cp <= 0x1f9ff) ||
+		(cp >= 0x20000 && cp <= 0x2fffd) ||
+		(cp >= 0x30000 && cp <= 0x3fffd)
 }
 
 func parseColorToken(tok string) (lipgloss.Color, bool) {

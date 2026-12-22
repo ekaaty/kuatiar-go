@@ -9,7 +9,6 @@
 package kuatiar
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
@@ -104,14 +103,14 @@ func (r *ConsoleReporter) computeColumnWidths(data TableData) []int {
 
 	widths := make([]int, numCols)
 	for i, h := range data.Headers {
-		if l := len([]rune(h)); l > widths[i] {
-			widths[i] = l
+		if w := VisibleWidth(h); w > widths[i] {
+			widths[i] = w
 		}
 	}
 	for _, row := range data.Rows {
 		for i := 0; i < numCols && i < len(row); i++ {
-			if l := len([]rune(row[i])); l > widths[i] {
-				widths[i] = l
+			if w := VisibleWidth(row[i]); w > widths[i] {
+				widths[i] = w
 			}
 		}
 	}
@@ -166,7 +165,7 @@ func (r *ConsoleReporter) renderRichTable(data TableData, cfg TableStyleConfig, 
 		cells := make([]string, 0, numCols)
 		for i := 0; i < numCols; i++ {
 			val := cellAt(data.Headers, i)
-			cell := hdrStyle.Width(colWidths[i]).Render(val)
+			cell := padVisibleCell(hdrStyle.Render(val), colWidths[i])
 			if i < numCols-1 {
 				cell += strings.Repeat(" ", 3)
 			}
@@ -184,7 +183,11 @@ func (r *ConsoleReporter) renderRichTable(data TableData, cfg TableStyleConfig, 
 		cells := make([]string, 0, numCols)
 		for i := 0; i < numCols; i++ {
 			val := cellAt(row, i)
-			cell := bodyStyle.Width(colWidths[i]).Render(val)
+			rendered := val
+			if !strings.Contains(val, "\x1b") {
+				rendered = bodyStyle.Render(val)
+			}
+			cell := padVisibleCell(rendered, colWidths[i])
 			if i < numCols-1 {
 				cell += strings.Repeat(" ", 3)
 			}
@@ -237,12 +240,22 @@ func cellAt(row []string, idx int) string {
 	return ""
 }
 
-func formatFixedCell(val string, width int) string {
-	runes := []rune(val)
-	if len(runes) > width {
-		return string(runes[:width])
+func padVisibleCell(val string, width int) string {
+	vw := VisibleWidth(val)
+	if vw >= width {
+		return val
 	}
-	return fmt.Sprintf("%-*s", width, val)
+	return val + strings.Repeat(" ", width-vw)
+}
+
+func formatFixedCell(val string, width int) string {
+	if VisibleWidth(val) > width && !strings.Contains(val, "\x1b") {
+		runes := []rune(val)
+		if len(runes) > width {
+			return string(runes[:width])
+		}
+	}
+	return padVisibleCell(val, width)
 }
 
 func indentBlock(block string, spaces int) string {

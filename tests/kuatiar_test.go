@@ -211,3 +211,94 @@ func TestHeadlessRenderingHierarchyNColumnTableAndFluxDiagram(t *testing.T) {
 		}
 	}
 }
+
+func TestVisibleWidthIgnoresCSIAndOSC8(t *testing.T) {
+	esc := "\x1b"
+	bel := "\x07"
+	uri := "file:///docs"
+	oscST := esc + "]8;;" + uri + esc + "\\Docs" + esc + "]8;;" + esc + "\\"
+	oscBEL := esc + "]8;;" + uri + bel + "Docs" + esc + "]8;;" + bel
+
+	if got := kuatiar.VisibleWidth("\x1b[1;32mactive\x1b[0m"); got != 6 {
+		t.Errorf("expected visible width 6 for ANSI text, got %d", got)
+	}
+	if got := kuatiar.VisibleWidth(oscST); got != 4 {
+		t.Errorf("expected visible width 4 for OSC 8 ST link, got %d", got)
+	}
+	if got := kuatiar.VisibleWidth(oscBEL); got != 4 {
+		t.Errorf("expected visible width 4 for OSC 8 BEL link, got %d", got)
+	}
+	if got := kuatiar.VisibleWidth("✔ OK"); got != 4 {
+		t.Errorf("expected visible width 4 for '✔ OK', got %d", got)
+	}
+	if got := kuatiar.VisibleWidth("漢字"); got != 4 {
+		t.Errorf("expected visible width 4 for CJK '漢字', got %d", got)
+	}
+
+	linkRendered := kuatiar.LinkSpan("Docs", uri).Render(kuatiar.BuiltinDefaultTheme(), true)
+	if got := kuatiar.VisibleWidth(linkRendered); got != 4 {
+		t.Errorf("expected visible width 4 for LinkSpan, got %d", got)
+	}
+}
+
+func TestWrapVisiblePreservesANSI(t *testing.T) {
+	styled := "\x1b[1;32mabcdefghij\x1b[0m"
+	wrapped := kuatiar.WrapVisible(styled, 4)
+	if len(wrapped) != 3 {
+		t.Fatalf("expected 3 wrapped lines, got %d", len(wrapped))
+	}
+	for i, wantW := range []int{4, 4, 2} {
+		if gotW := kuatiar.VisibleWidth(wrapped[i]); gotW != wantW {
+			t.Errorf("line %d: expected visible width %d, got %d (%q)", i, wantW, gotW, wrapped[i])
+		}
+	}
+	if !strings.HasSuffix(wrapped[0], "\x1b[0m") {
+		t.Errorf("expected first wrapped line to close SGR, got %q", wrapped[0])
+	}
+	if !strings.HasPrefix(wrapped[1], "\x1b[1;32m") {
+		t.Errorf("expected second wrapped line to reopen SGR, got %q", wrapped[1])
+	}
+}
+
+func TestRichTextAndStyledTableAlignment(t *testing.T) {
+	theme := kuatiar.BuiltinDefaultTheme()
+	rt := kuatiar.NewRichText().
+		Push(kuatiar.BoldSpan("State: ")).
+		Push(kuatiar.LinkSpan("Docs", "file:///docs"))
+
+	if got := rt.VisibleWidth(theme, true); got != 11 {
+		t.Errorf("expected RichText visible width 11, got %d", got)
+	}
+	if got := rt.Render(theme, false); got != "State: Docs (file:///docs)" {
+		t.Errorf("unexpected plain RichText rendering: %q", got)
+	}
+
+	var outBuf, errBuf bytes.Buffer
+	ui := kuatiar.NewConsoleReporter(
+		kuatiar.WithWriters(&outBuf, &errBuf),
+		kuatiar.WithRich(true),
+		kuatiar.WithWidth(60),
+	)
+
+	ui.Table(kuatiar.TableData{
+		Headers: []string{"Service", "State"},
+		Rows: [][]string{
+			{"sshd", "\x1b[1;32mactive\x1b[0m"},
+			{"firewalld", "active"},
+		},
+	})
+
+	var activeLines []string
+	for _, line := range strings.Split(outBuf.String(), "\n") {
+		if strings.Contains(line, "active") {
+			activeLines = append(activeLines, line)
+		}
+	}
+	if len(activeLines) != 2 {
+		t.Fatalf("expected 2 active rows, got %d", len(activeLines))
+	}
+	if kuatiar.VisibleWidth(activeLines[0]) != kuatiar.VisibleWidth(activeLines[1]) {
+		t.Errorf("styled and plain rows misaligned: %d vs %d",
+			kuatiar.VisibleWidth(activeLines[0]), kuatiar.VisibleWidth(activeLines[1]))
+	}
+}
