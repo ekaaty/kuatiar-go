@@ -6,15 +6,22 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package kuatiar
+package core
 
 import (
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 )
+
+// SchemeEntry represents a discovered colorscheme name and its filesystem or built-in source.
+type SchemeEntry struct {
+	Name   string
+	Source string
+}
 
 // ValidateSchemeName rejects empty names and path traversal sequences (CWE-22).
 func ValidateSchemeName(name string) error {
@@ -79,6 +86,42 @@ func SchemeSearchDirs() []string {
 	return dirs
 }
 
+// ListSchemes discovers all available .colors and .colorscheme palettes across search directories.
+func ListSchemes() []SchemeEntry {
+	found := map[string]string{
+		"Default": "built-in",
+	}
+
+	for _, dir := range SchemeSearchDirs() {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			ext := strings.ToLower(filepath.Ext(entry.Name()))
+			if ext != ".colors" && ext != ".colorscheme" {
+				continue
+			}
+			stem := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
+			if _, exists := found[stem]; !exists {
+				found[stem] = filepath.Join(dir, entry.Name())
+			}
+		}
+	}
+
+	list := make([]SchemeEntry, 0, len(found))
+	for name, src := range found {
+		list = append(list, SchemeEntry{Name: name, Source: src})
+	}
+	sort.Slice(list, func(i, j int) bool {
+		return strings.ToLower(list[i].Name) < strings.ToLower(list[j].Name)
+	})
+	return list
+}
+
 // ResolveSchemeFile locates a named .colors or .colorscheme file across XDG/FHS directories.
 func ResolveSchemeFile(name string) (string, error) {
 	if err := ValidateSchemeName(name); err != nil {
@@ -103,7 +146,7 @@ func ResolveSchemeFile(name string) (string, error) {
 	for _, dir := range SchemeSearchDirs() {
 		for _, file := range candidates {
 			fullPath := filepath.Join(dir, file)
-			if info, err := os.Stat(fullPath); err == nil && !info.IsDir() {
+			if info, err := os.Stat(fullPath); err == nil && info.Mode().IsRegular() {
 				return fullPath, nil
 			}
 		}

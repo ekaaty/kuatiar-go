@@ -25,7 +25,7 @@ This project targets **Go 1.23+** and uses standard Go toolchain commands alongs
 ### 1. Clone and Download Dependencies
 
 ```bash
-git clone https://github.com/ekaaty/kuatiar-go.git
+git clone https://github.com/ekaaty/kuatiar-go
 cd kuatiar-go
 go mod tidy
 ```
@@ -55,10 +55,10 @@ go run ./examples/showcase
 ```go
 package main
 
-import "https://github.com"
+import "github.com/ekaaty/kuatiar-go"
 
 func main() {
-	theme, err := kuatiar.LoadTheme("BreezeDark")
+	theme, err := kuatiar.LoadTheme("OneDark")
 	if err != nil {
 		theme = kuatiar.DefaultTheme()
 	}
@@ -78,7 +78,7 @@ func main() {
 
 ### Theme Resolution Priority
 `kuatiar.DefaultTheme()` resolves active palettes in the following order:
-1. **`KUATIAR_THEME`**: Scheme name (e.g., `BreezeDark`) or direct path to a `.colors` / `.colorscheme` file.
+1. **`KUATIAR_THEME`**: Scheme name (e.g., `OneDark`) or direct path to a `.colors` / `.colorscheme` file.
 2. **Compiled Cache**: `~/.config/kuatiar/themerc` (`$XDG_CONFIG_HOME/kuatiar/themerc`).
 3. **Discovered Default or Built-in Fallback**: Searches XDG and FHS directories (`~/.config/kuatiar/themes`, `~/.local/share/{kuatiar/themes,color-schemes,konsole}`, `$KUATIAR_SYSCONFDIR/kuatiar/themes`, `$KUATIAR_PREFIX/share/...`, `$XDG_DATA_DIRS/...`) before falling back to the in-memory Breeze palette (`BuiltinDefaultTheme()`).
 

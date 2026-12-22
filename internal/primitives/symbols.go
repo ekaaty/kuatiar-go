@@ -1,12 +1,12 @@
 /**
  * @file symbols.go
- * @brief Isolated structural symbols and glyphs for terminal rendering.
+ * @brief Single source of truth for all structural terminal glyphs, markers, and block characters.
  *
  * SPDX-FileCopyrightText: 2026 Christian Tosta
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package kuatiar
+package primitives
 
 // Expander indicators.
 const (
@@ -26,6 +26,25 @@ const (
 	LineCharDottedThin   string = "┄"
 )
 
+// Block, gutter, and diagram glyphs.
+const (
+	BlockLeftBar   string = "▎"
+	BlockGutterSep string = "│"
+	FluxArrow      string = "➔"
+)
+
+// Vertical and fractional bar glyphs.
+const (
+	BarVertStrong string = "┃"
+	BarVertThin   string = "│"
+)
+
+// BarHorizBlocks maps eighth-cell horizontal fill levels (0..7).
+var BarHorizBlocks = [8]string{"▏", "▎", "▍", "▌", "▋", "▊", "▉", "█"}
+
+// BarVertBlocks maps eighth-cell vertical fill levels (0..7).
+var BarVertBlocks = [8]string{"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"}
+
 // Semantic status markers.
 const (
 	StatusGeneric  string = "▪"
@@ -35,6 +54,15 @@ const (
 	StatusCritical string = "▲"
 	StatusWarning  string = "✱"
 	StatusDebug    string = "❖"
+)
+
+// GitHub-Flavored Markdown alert icons.
+const (
+	AlertNoteIcon      string = "ℹ"
+	AlertTipIcon       string = "✦"
+	AlertImportantIcon string = "⚑"
+	AlertWarningIcon   string = "▲"
+	AlertCautionIcon   string = "✖"
 )
 
 // Highlight and miscellaneous glyphs.
@@ -66,10 +94,7 @@ func BulletForLevel(level int) string {
 
 // TitleIndicatorForLevel returns the title indicator glyph for a given level, clamped to level 5.
 func TitleIndicatorForLevel(level int) string {
-	if level < 0 {
-		return TitleIndicators[len(TitleIndicators)-1]
-	}
-	if level >= len(TitleIndicators) {
+	if level < 0 || level >= len(TitleIndicators) {
 		return TitleIndicators[len(TitleIndicators)-1]
 	}
 	return TitleIndicators[level]
