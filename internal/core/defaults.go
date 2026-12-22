@@ -6,7 +6,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package kuatiar
+package core
 
 type colorMappingRule struct {
 	tokens   []string
@@ -21,13 +21,23 @@ var kdeColorRules = []colorMappingRule{
 		fallback: "#fcfcfc",
 	},
 	{
+		tokens:   []string{"bg_normal"},
+		iniKeys:  []string{"Colors:View.BackgroundNormal", "Background.Color"},
+		fallback: "#232629",
+	},
+	{
+		tokens:   []string{"bg_alt"},
+		iniKeys:  []string{"Colors:View.BackgroundAlternate", "BackgroundIntense.Color"},
+		fallback: "#31363b",
+	},
+	{
 		tokens:   []string{"gray", "muted", "title_5"},
 		iniKeys:  []string{"Colors:View.ForegroundInactive", "Color0Intense.Color"},
 		fallback: "#a1a9b1",
 	},
 	{
 		tokens:   []string{"border"},
-		iniKeys:  []string{"Colors:Window.ForegroundInactive"},
+		iniKeys:  []string{"Colors:Window.ForegroundInactive", "Colors:View.ForegroundInactive"},
 		fallback: "#6c737a",
 	},
 	{
@@ -89,7 +99,7 @@ var StyleDefaults = map[string]string{
 
 // DefaultPalette returns a fresh copy of the built-in Breeze color tokens.
 func DefaultPalette() map[string]string {
-	out := make(map[string]string, 28)
+	out := make(map[string]string, 30)
 	for _, rule := range kdeColorRules {
 		for _, tok := range rule.tokens {
 			out[tok] = rule.fallback

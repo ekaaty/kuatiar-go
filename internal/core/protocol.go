@@ -6,7 +6,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-package kuatiar
+package core
 
 import (
 	"encoding/json"
@@ -19,6 +19,9 @@ import (
 // ProtocolVersion identifies the structured JSONL event schema.
 const ProtocolVersion string = "kuatiar.v1"
 
+// ProtocolSchemaVersion is the numeric JSONL envelope version matching Rust PROTOCOL_VERSION.
+const ProtocolSchemaVersion uint8 = 1
+
 // OutputMode defines how ConsoleReporter formats and emits output.
 type OutputMode string
 
@@ -29,26 +32,14 @@ const (
 	OutputJSON  OutputMode = "json"
 )
 
-// ProtocolEnvelope represents a single JSONL record emitted in OutputJSON mode.
-type ProtocolEnvelope struct {
-	Protocol string `json:"protocol"`
-	Event    string `json:"event"`
-	Level    int    `json:"level,omitempty"`
-	Status   string `json:"status,omitempty"`
-	Text     string `json:"text,omitempty"`
-	Symbol   string `json:"symbol,omitempty"`
-	Stream   string `json:"stream,omitempty"`
-	Data     any    `json:"data,omitempty"`
-}
-
 // ParseOutputMode normalizes a string mode identifier, defaulting to OutputAuto.
 func ParseOutputMode(raw string) OutputMode {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "rich":
+	case "rich", "ansi":
 		return OutputRich
-	case "plain":
+	case "plain", "text":
 		return OutputPlain
-	case "json":
+	case "json", "jsonl", "gui":
 		return OutputJSON
 	default:
 		return OutputAuto
@@ -85,13 +76,20 @@ func ResolveOutputMode(configured OutputMode, stdout any) OutputMode {
 	return OutputPlain
 }
 
-func (r *ConsoleReporter) emitJSON(env ProtocolEnvelope) {
-	env.Protocol = ProtocolVersion
-	encoded, err := json.Marshal(env)
+// EmitEvent serializes a structured kuatiar.v1 JSONL payload to stdout or stderr.
+func (r *ConsoleReporter) EmitEvent(event string, payload map[string]any) {
+	record := make(map[string]any, len(payload)+3)
+	record["version"] = ProtocolSchemaVersion
+	record["protocol"] = ProtocolVersion
+	record["event"] = event
+	for k, v := range payload {
+		record[k] = v
+	}
+	encoded, err := json.Marshal(record)
 	if err != nil {
 		return
 	}
-	if env.Stream == "stderr" {
+	if stream, ok := payload["stream"].(string); ok && stream == "stderr" {
 		r.WriteStderr(string(encoded))
 		return
 	}
